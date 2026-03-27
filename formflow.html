@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FormFlow — ระบบกรอกแบบฟอร์มอัตโนมัติ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:#0f2744;--navy2:#1a3a5c;--gold:#c9952a;--gold2:#f0b94a;
+  --cream:#faf8f4;--cream2:#f0ece3;--text:#1a1714;--muted:#8a8480;
+  --green:#1a6b3c;--green-l:#e8f5ee;--red:#8a1c1c;--red-l:#fde8e8;
+  --orange:#7a4500;--orange-l:#fff3e0;--border:#ddd8ce;
+  --shadow:0 2px 12px rgba(15,39,68,.09);--r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sarabun',sans-serif;background:var(--cream);color:var(--text);min-height:100vh}
+
+.header{background:linear-gradient(135deg,var(--navy),var(--navy2));height:68px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 4px 20px rgba(15,39,68,.2);position:sticky;top:0;z-index:100}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;background:linear-gradient(135deg,var(--gold),var(--gold2));border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 3px 10px rgba(201,149,42,.4)}
+.brand h1{font-family:'Kanit',sans-serif;font-size:17px;font-weight:600;color:white}
+.brand p{font-size:10px;color:rgba(255,255,255,.5);margin-top:1px}
+.key-wrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:50px;padding:5px 14px}
+.key-wrap label{font-size:10px;color:rgba(255,255,255,.55);white-space:nowrap}
+.key-wrap input{background:none;border:none;outline:none;color:white;font-family:monospace;font-size:11px;width:200px}
+.key-wrap input::placeholder{color:rgba(255,255,255,.25)}
+.key-dot{width:7px;height:7px;border-radius:50%;background:#ef4444;flex-shrink:0;transition:.3s}
+.key-dot.ok{background:#22c55e;box-shadow:0 0 6px #22c55e}
+
+.main{max-width:1240px;margin:28px auto;padding:0 20px;display:grid;grid-template-columns:380px 1fr;gap:22px}
+@media(max-width:860px){.main{grid-template-columns:1fr}}
+
+.card{background:white;border-radius:var(--r);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden;margin-bottom:18px}
+.ch{padding:14px 18px;border-bottom:1px solid var(--cream2);display:flex;align-items:center;gap:10px}
+.ci{width:32px;height:32px;border-radius:7px;background:var(--cream2);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.ch h2{font-size:13px;font-weight:700;color:var(--navy)}
+.ch p{font-size:10px;color:var(--muted);margin-top:1px}
+.cb{padding:18px}
+
+/* Upload */
+.drop{border:2px dashed var(--border);border-radius:9px;padding:28px 16px;text-align:center;cursor:pointer;transition:.2s;background:var(--cream)}
+.drop:hover,.drop.over{border-color:var(--navy);background:#e8f0f7}
+.drop input{display:none}
+.drop-ic{width:48px;height:48px;border-radius:10px;background:white;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 10px}
+.drop h3{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:3px}
+.drop p{font-size:11px;color:var(--muted)}
+.fchip{display:none;align-items:center;gap:8px;background:var(--green-l);border:1px solid #b5dcc7;border-radius:7px;padding:9px 12px;margin-top:10px;font-size:12px}
+.fchip.show{display:flex}
+.fchip .fn{flex:1;font-weight:600;color:var(--green)}
+.fchip button{background:none;border:none;cursor:pointer;color:var(--muted);font-size:15px;padding:2px 5px;border-radius:3px}
+.fchip button:hover{background:var(--red-l);color:var(--red)}
+
+/* Analysis */
+.anl{display:none;border-radius:8px;padding:14px;margin-top:12px;border:1.5px solid}
+.anl.show{display:block}
+.anl.loading{background:#f0f4f8;border-color:#c5d9ec}
+.anl.ok{background:var(--green-l);border-color:#b5dcc7}
+.anl.warn{background:var(--orange-l);border-color:#f0c070}
+.anl.err{background:var(--red-l);border-color:#f5c6c6}
+.anl-h{font-size:12px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.anl-b{font-size:12px;line-height:1.8}
+.fbadge{display:inline-block;padding:3px 12px;border-radius:50px;font-weight:700;font-size:11px;margin:5px 0 2px}
+.fbadge.g{background:var(--green);color:white}
+.fbadge.o{background:var(--orange);color:white}
+.anote{background:rgba(255,255,255,.65);border-radius:5px;padding:7px 9px;margin-top:7px;font-size:11px;line-height:1.6;border-left:3px solid currentColor}
+
+/* Form select */
+.fsel-wrap{display:none;margin-top:12px}
+.fsel-wrap.show{display:block}
+.fsel-lbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.fsel{width:100%;padding:9px 14px;border:2px solid var(--navy);border-radius:7px;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;background:var(--navy);color:white;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%23fff' d='M5 7L0 2h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+
+/* Staff */
+.si{width:100%;padding:8px 12px 8px 32px;border:1.5px solid var(--border);border-radius:7px;font-family:'Sarabun',sans-serif;font-size:13px;background:var(--cream);margin-bottom:9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8480' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:10px center}
+.si:focus{outline:none;border-color:var(--navy);background-color:white}
+.sbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.sc{font-size:11px;color:var(--muted);font-weight:600}
+.lb{background:none;border:none;color:var(--navy);font-size:11px;font-family:'Sarabun',sans-serif;cursor:pointer;text-decoration:underline;font-weight:600}
+.sl{border:1.5px solid var(--border);border-radius:7px;max-height:210px;overflow-y:auto}
+.sit{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--cream2);cursor:pointer;transition:.1s}
+.sit:last-child{border-bottom:none}
+.sit:hover{background:var(--cream)}
+.sit.sel{background:#e8f0f7}
+.sit input[type=checkbox]{width:14px;height:14px;accent-color:var(--navy);cursor:pointer;flex-shrink:0}
+.sn{font-size:12px;font-weight:700}
+.sp{font-size:10px;color:var(--muted);margin-top:1px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px;min-height:22px}
+.tag{display:inline-flex;align-items:center;gap:3px;background:var(--navy);color:white;border-radius:50px;padding:2px 9px;font-size:10px;font-weight:600}
+.tag button{background:none;border:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:12px;padding:0;line-height:1}
+.div{height:1px;background:var(--cream2);margin:12px 0}
+
+/* Main button */
+.mbtn{width:100%;padding:13px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:white;border:none;border-radius:9px;font-family:'Kanit',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:14px;box-shadow:0 4px 16px rgba(15,39,68,.25)}
+.mbtn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(15,39,68,.3)}
+.mbtn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.pw{margin-top:10px;display:none}
+.pw.show{display:block}
+.pb{height:4px;background:var(--cream2);border-radius:10px;overflow:hidden}
+.pf{height:100%;background:linear-gradient(90deg,var(--navy),var(--gold));border-radius:10px;transition:width .4s ease}
+.pl{font-size:10px;color:var(--muted);margin-top:4px;text-align:right}
+
+/* Results */
+.rh{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.rt{font-family:'Kanit',sans-serif;font-size:15px;font-weight:600;color:var(--navy)}
+.cnt{width:22px;height:22px;background:var(--navy);color:white;border-radius:50%;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-left:6px}
+.dla{display:inline-flex;align-items:center;gap:5px;padding:7px 16px;background:var(--green);color:white;border:none;border-radius:7px;font-family:'Sarabun',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:.2s}
+.dla:hover:not(:disabled){background:#155a32;transform:translateY(-1px)}
+.dla:disabled{opacity:.4;cursor:not-allowed}
+.empty{padding:50px 20px;text-align:center;color:var(--muted)}
+.empty .ei{font-size:50px;margin-bottom:14px;opacity:.55}
+.empty h3{font-family:'Kanit',sans-serif;font-size:15px;color:#4a4540;margin-bottom:5px}
+.empty p{font-size:12px;line-height:1.7}
+.dlist{display:flex;flex-direction:column;gap:10px}
+.drow{display:flex;align-items:center;gap:12px;background:white;border:1.5px solid var(--border);border-radius:9px;padding:12px 14px;transition:.2s}
+.drow:hover{box-shadow:var(--shadow)}
+.drow.done{border-color:#b5dcc7}
+.drow.err{border-color:#f5c6c6}
+.drow.loading{border-color:var(--navy)}
+.dav{width:36px;height:36px;border-radius:8px;background:var(--cream2);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.drow.done .dav{background:var(--green-l)}
+.drow.loading .dav{background:var(--navy);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.dinf{flex:1;min-width:0}
+.dnm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsb{font-size:10px;color:var(--muted);margin-top:2px}
+.sb{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:50px;font-size:10px;font-weight:700;white-space:nowrap}
+.sw{background:var(--cream2);color:var(--muted)}
+.sl2{background:var(--navy);color:white}
+.sd{background:var(--green-l);color:var(--green)}
+.se{background:var(--red-l);color:var(--red)}
+.spin{width:8px;height:8px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:sp .6s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.dlb{display:inline-flex;align-items:center;gap:3px;padding:5px 12px;background:var(--navy);color:white;border:none;border-radius:5px;font-family:'Sarabun',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:.15s}
+.dlb:hover{background:var(--navy2)}
+
+/* Info */
+.ig{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.il{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+.iv{font-size:12px;font-weight:600;color:var(--text)}
+.iv.hi{color:var(--navy)}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="brand">
+    <div class="logo">📋</div>
+    <div>
+      <h1>FormFlow</h1>
+      <p>ระบบกรอกแบบฟอร์มอัตโนมัติ • ภาควิชาสุขวิทยาเขตร้อน มหิดล</p>
+    </div>
+  </div>
+  <div class="key-wrap">
+    <label>🔑 API Key</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-api03-..." oninput="onKey()">
+    <div class="key-dot" id="keyDot"></div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT -->
+  <div>
+    <!-- Upload -->
+    <div class="card">
+      <div class="ch"><div class="ci">✉️</div><div><h2>หนังสือเชิญ</h2><p>อัปโหลด PDF ให้ AI วิเคราะห์</p></div></div>
+      <div class="cb">
+        <div class="drop" id="drop" onclick="document.getElementById('fi').click()">
+          <input type="file" id="fi" accept=".pdf" onchange="onFile(event)">
+          <div class="drop-ic">📄</div>
+          <h3>ลากไฟล์มาวางที่นี่</h3>
+          <p>หรือคลิกเลือกไฟล์ PDF</p>
+        </div>
+        <div class="fchip" id="fc"><span>📄</span><span class="fn" id="fn"></span><button onclick="rmFile()">×</button></div>
+        <div class="anl" id="anl"><div class="anl-h" id="ah"></div><div class="anl-b" id="ab"></div></div>
+        <div class="fsel-wrap" id="fw">
+          <div class="fsel-lbl">ฟอร์มที่แนะนำ (เปลี่ยนได้)</div>
+          <select class="fsel" id="fs">
+            <option value="2_01">ทบ 2-01-65 — ประชุม / ประชุมและวิทยากร (ต่างประเทศ)</option>
+            <option value="2_02">ทบ 2-02-65 — ปฏิบัติงาน / Academic Visit (ต่างประเทศ)</option>
+            <option value="2_03">ทบ 2-03-65 — ลาศึกษา / ฝึกอบรม / ดูงาน (ต่างประเทศ)</option>
+            <option value="1_01">ทบ 1-01-65 — ราชการ / ประชุม (ในประเทศ) 1 ราย</option>
+            <option value="1_02">ทบ 1-02-65 — ราชการ / ประชุม (ในประเทศ) หลายราย</option>
+            <option value="1_03">ทบ 1-03-65 — ลาศึกษา / ฝึกอบรม (ในประเทศ)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Staff -->
+    <div class="card">
+      <div class="ch"><div class="ci">👥</div><div><h2>เลือกบุคลากร</h2><p>เลือกได้หลายคน สร้าง PDF แยกแต่ละคน</p></div></div>
+      <div class="cb">
+        <input class="si" type="text" placeholder="ค้นหาชื่อ..." oninput="filt(this.value)" id="ss">
+        <div class="sbar"><span class="sc" id="sc">เลือก 0 คน</span>
+          <div style="display:flex;gap:8px"><button class="lb" onclick="sa()">เลือกทั้งหมด</button><button class="lb" onclick="ca()">ล้าง</button></div>
+        </div>
+        <div class="sl" id="sl"></div>
+        <div class="div"></div>
+        <div class="tags" id="tg"><span style="font-size:11px;color:var(--muted)">ยังไม่ได้เลือก</span></div>
+      </div>
+    </div>
+
+    <button class="mbtn" id="genBtn" onclick="gen()" disabled>✨ สร้าง PDF ทั้งหมด</button>
+    <div class="pw" id="pw"><div class="pb"><div class="pf" id="pf" style="width:0%"></div></div><div class="pl" id="pl"></div></div>
+  </div>
+
+  <!-- RIGHT -->
+  <div>
+    <div class="card" style="min-height:380px">
+      <div class="ch">
+        <div class="ci">📁</div>
+        <div style="flex:1"><h2>PDF ที่สร้าง <span class="cnt" id="cnt">0</span></h2><p>ดาวน์โหลดได้ทันทีเมื่อสร้างเสร็จ</p></div>
+        <button class="dla" id="dla" onclick="dlAll()" disabled>⬇ ดาวน์โหลดทั้งหมด</button>
+      </div>
+      <div class="cb">
+        <div class="empty" id="emp"><div class="ei">🗂</div><h3>ยังไม่มี PDF</h3><p>อัปโหลดหนังสือเชิญ เลือกบุคลากร<br>แล้วกด "สร้าง PDF ทั้งหมด"</p></div>
+        <div class="dlist" id="dl" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="card" id="icard" style="display:none">
+      <div class="ch"><div class="ci">🔍</div><div><h2>ข้อมูลจากหนังสือเชิญ</h2></div></div>
+      <div class="cb">
+        <div class="ig">
+          <div><div class="il">การประชุม</div><div class="iv hi" id="im"></div></div>
+          <div><div class="il">ประเภท</div><div class="iv" id="it"></div></div>
+          <div><div class="il">วันที่</div><div class="iv" id="id"></div></div>
+          <div><div class="il">ประเทศ</div><div class="iv" id="il2"></div></div>
+          <div><div class="il">ด้วยทุน</div><div class="iv" id="if2"></div></div>
+          <div><div class="il">ฟอร์มที่ใช้</div><div class="iv hi" id="ifm"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STAFF = [
+  {id:1,  name:"รศ.ดร.พญ. สารนาถ ล้อพูลศรี นิยม", pos:"รองศาสตราจารย์",    type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:2,  name:"ผศ.ดร. งามพล สุนทรวรสิริ",         pos:"ผู้ช่วยศาสตราจารย์", type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:3,  name:"ศ.พญ. ศรีวิชา ครุฑสูตร",           pos:"ศาสตราจารย์",        type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:4,  name:"ศ.ดร. จรณิต แก้วกังวาล",           pos:"รองศาสตราจารย์",    type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:5,  name:"ศ.ดร.นพ. ดิเรก ลิ้มมธุรสกุล",     pos:"ศาสตราจารย์",        type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:6,  name:"รศ.ดร. วิริชดา ปานงาม",            pos:"รองศาสตราจารย์",    type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:7,  name:"รศ.พญ. พจนีย์ จิตตะมาลา",         pos:"รองศาสตราจารย์",    type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:8,  name:"ดร. พัณณมาศ มณีกาญจน์",           pos:"อาจารย์",            type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:9,  name:"ผศ.ดร. พิมพ์เพ็ญ เจริญ",          pos:"ผู้ช่วยศาสตราจารย์", type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:10, name:"รศ.ดร. ชวรัช โรจนประเสริฐ",       pos:"รองศาสตราจารย์",    type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:11, name:"ดร.นพ. โลกเชษฐ์ ธนสุกาญจน์",     pos:"อาจารย์",            type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+  {id:12, name:"รศ.ดร.นพ. ธันดร งามประเสริฐชัย",  pos:"รองศาสตราจารย์",    type:"พนักงานมหาวิทยาลัย", dept:"ภาควิชาสุขวิทยาเขตร้อน", tel:"9188"},
+];
+const BOSS = {name:'รศ.ดร.พญ. สารนาถ ล้อพูลศรี นิยม', pos:'หัวหน้าภาควิชาสุขวิทยาเขตร้อน'};
+const FN = {'2_01':'ทบ 2-01-65','2_02':'ทบ 2-02-65','2_03':'ทบ 2-03-65','1_01':'ทบ 1-01-65','1_02':'ทบ 1-02-65','1_03':'ทบ 1-03-65'};
+
+let selFile=null, selIds=new Set(), aiData=null, results={};
+
+// API Key
+function onKey() {
+  const k = document.getElementById('apiKey').value.trim();
+  document.getElementById('keyDot').className = k.startsWith('sk-ant-') ? 'key-dot ok' : 'key-dot';
+  if (k.startsWith('sk-ant-') && selFile) analyze();
+  chkReady();
+}
+
+// File
+const drop = document.getElementById('drop');
+drop.addEventListener('dragover', e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave', ()=>drop.classList.remove('over'));
+drop.addEventListener('drop', e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f?.type==='application/pdf')setFile(f)});
+function onFile(e){const f=e.target.files[0];if(f)setFile(f)}
+async function setFile(f){selFile=f;document.getElementById('fn').textContent=f.name;document.getElementById('fc').classList.add('show');await analyze()}
+function rmFile(){selFile=null;aiData=null;document.getElementById('fi').value='';document.getElementById('fc').classList.remove('show');document.getElementById('anl').className='anl';document.getElementById('fw').className='fsel-wrap';chkReady()}
+
+// Analyze
+async function analyze() {
+  const k = document.getElementById('apiKey').value.trim();
+  const anl=document.getElementById('anl'), ah=document.getElementById('ah'), ab=document.getElementById('ab');
+  if(!k.startsWith('sk-ant-')){anl.className='anl show warn';ah.innerHTML='⚠️ กรุณากรอก API Key';ab.textContent='ระบบจะวิเคราะห์อัตโนมัติเมื่อกรอก API Key';return}
+  anl.className='anl show loading';ah.innerHTML='<span class="spin"></span> กำลังวิเคราะห์หนังสือเชิญ...';ab.textContent='';
+  try {
+    const b64 = await toB64(selFile);
+    const r = await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1500,messages:[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:`อ่านหนังสือเชิญและตอบเป็น JSON เท่านั้น:
+{"meeting_name":"ชื่อการประชุม","meeting_type_th":"ประชุม|ปฏิบัติงาน|ฝึกอบรม|ศึกษา","role":"บทบาทผู้รับเชิญ","date_start_th":"วันเริ่มต้นภาษาไทย เช่น 19 สิงหาคม 2568","date_end_th":"วันสิ้นสุดภาษาไทย","date_start_s":"วันย่อ เช่น 19 ส.ค. 2568","date_end_s":"วันย่อสิ้นสุด","days":"จำนวนวันตัวเลข","country_th":"ประเทศภาษาไทย","city":"เมือง","funding":"ผู้สนับสนุนหรือไม่ระบุ","recommended_form":"2_01|2_02|2_03|1_01|1_02|1_03","form_reason":"เหตุผลสั้นๆ ภาษาไทย","has_ambiguity":false,"ambiguity_note":null}
+กฎ: ประชุม/committee→2_01, ปฏิบัติงาน/visit→2_02, ศึกษา/อบรม→2_03, ประชุมในประเทศ→1_01`}]}]})});
+    const d = await r.json();
+    aiData = JSON.parse(d.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim());
+    renderAnl();
+    document.getElementById('fs').value = aiData.recommended_form;
+    document.getElementById('fw').className = 'fsel-wrap show';
+  } catch(e) {
+    anl.className='anl show err';ah.innerHTML='❌ วิเคราะห์ไม่สำเร็จ';ab.textContent=e.message;
+  }
+  chkReady();
+}
+
+function renderAnl() {
+  const r=aiData, fn=FN[r.recommended_form]||r.recommended_form, w=r.has_ambiguity;
+  document.getElementById('anl').className=`anl show ${w?'warn':'ok'}`;
+  document.getElementById('ah').innerHTML=w?'⚠️ วิเคราะห์แล้ว — มีข้อควรระวัง':'✅ วิเคราะห์สำเร็จ';
+  document.getElementById('ab').innerHTML=`<div>📋 <strong>${r.meeting_name}</strong></div>
+<div style="color:var(--muted);margin-top:2px">🎯 ${r.role} · 📍 ${r.country_th}${r.city?` (${r.city})`:''}</div>
+<div style="color:var(--muted)">📅 ${r.date_start_th} – ${r.date_end_th} (${r.days} วัน)</div>
+<span class="fbadge ${w?'o':'g'}">🗂 ${fn}</span><br>
+<span style="font-size:11px;opacity:.8">${r.form_reason}</span>
+${r.ambiguity_note?`<div class="anote">⚠️ ${r.ambiguity_note}</div>`:''}`;
+}
+
+// Staff
+function buildList(f=''){
+  const el=document.getElementById('sl');el.innerHTML='';
+  STAFF.filter(s=>s.name.includes(f)).forEach(s=>{
+    const d=document.createElement('div');d.className='sit'+(selIds.has(s.id)?' sel':'');
+    d.innerHTML=`<input type="checkbox" ${selIds.has(s.id)?'checked':''} onchange="tog(${s.id})"><div><div class="sn">${s.name}</div><div class="sp">${s.pos}</div></div>`;
+    d.onclick=e=>{if(e.target.tagName!=='INPUT')tog(s.id)};el.appendChild(d);
+  });
+}
+function tog(id){selIds.has(id)?selIds.delete(id):selIds.add(id);buildList(document.getElementById('ss').value);renderTags();chkReady()}
+function filt(v){buildList(v)}
+function sa(){STAFF.forEach(s=>selIds.add(s.id));buildList();renderTags();chkReady()}
+function ca(){selIds.clear();buildList();renderTags();chkReady()}
+function renderTags(){
+  const el=document.getElementById('tg');
+  document.getElementById('sc').textContent=`เลือก ${selIds.size} คน`;
+  if(!selIds.size){el.innerHTML='<span style="font-size:11px;color:var(--muted)">ยังไม่ได้เลือก</span>';return}
+  el.innerHTML='';
+  selIds.forEach(id=>{const s=STAFF.find(x=>x.id===id);const t=document.createElement('div');t.className='tag';t.innerHTML=`${s.name.split(' ').slice(-2).join(' ')} <button onclick="tog(${id})">×</button>`;el.appendChild(t)});
+}
+function chkReady(){
+  const k=document.getElementById('apiKey').value.trim();
+  document.getElementById('genBtn').disabled=!(selFile&&selIds.size>0&&k.startsWith('sk-ant-')&&aiData);
+}
+
+// Generate
+async function gen() {
+  const btn=document.getElementById('genBtn');
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span> กำลังสร้าง PDF...';
+  results={};
+  const staffList=Array.from(selIds).map(id=>STAFF.find(s=>s.id===id));
+  const fid=document.getElementById('fs').value, fname=FN[fid];
+
+  document.getElementById('emp').style.display='none';
+  document.getElementById('dl').style.display='flex';
+  document.getElementById('cnt').textContent=staffList.length;
+  document.getElementById('dla').disabled=true;
+  document.getElementById('pw').classList.add('show');
+
+  // Info card
+  document.getElementById('im').textContent=aiData.meeting_name;
+  document.getElementById('it').textContent=aiData.meeting_type_th;
+  document.getElementById('id').textContent=`${aiData.date_start_th} – ${aiData.date_end_th}`;
+  document.getElementById('il2').textContent=`${aiData.country_th}${aiData.city?` (${aiData.city})`:''}`;
+  document.getElementById('if2').textContent=aiData.funding||'ไม่ระบุ';
+  document.getElementById('ifm').textContent=fname;
+  document.getElementById('icard').style.display='block';
+
+  // Build rows
+  const dlist=document.getElementById('dl');dlist.innerHTML='';
+  staffList.forEach((s,i)=>{
+    const row=document.createElement('div');row.className='drow';row.id=`dr${s.id}`;
+    row.innerHTML=`<div class="dav" id="da${s.id}">📄</div><div class="dinf"><div class="dnm">${s.name}</div><div class="dsb">${fname} · ${s.pos}</div></div><span class="sb sw" id="ds${s.id}">⏳ รอ</span><div id="dd${s.id}">—</div>`;
+    dlist.appendChild(row);
+  });
+
+  for(let i=0;i<staffList.length;i++){
+    const s=staffList[i];
+    setDS(s.id,'sl2','⚙️ กำลังสร้าง...');
+    document.getElementById(`dr${s.id}`).className='drow loading';
+    document.getElementById('pf').style.width=`${Math.round((i/staffList.length)*100)}%`;
+    document.getElementById('pl').textContent=`กำลังสร้าง PDF ${i+1}/${staffList.length} — ${s.name}`;
+    await new Promise(r=>setTimeout(r,100));
+    try {
+      const pdfBytes = await buildPDF(s, aiData, fname, fid);
+      results[s.id]={bytes:pdfBytes, filename:`${fname.replace(/\s/g,'')}_${s.name.replace(/[\s\/]/g,'_')}.pdf`};
+      setDS(s.id,'sd','✅ เสร็จ');
+      document.getElementById(`dr${s.id}`).className='drow done';
+      document.getElementById(`da${s.id}`).textContent='✅';
+      document.getElementById(`dd${s.id}`).innerHTML=`<button class="dlb" onclick="dlOne(${s.id})">⬇ PDF</button>`;
+    } catch(e) {
+      setDS(s.id,'se','❌ ผิดพลาด');
+      document.getElementById(`dr${s.id}`).className='drow err';
+    }
+    document.getElementById('pf').style.width=`${Math.round(((i+1)/staffList.length)*100)}%`;
+  }
+
+  document.getElementById('pl').textContent=`✅ เสร็จสิ้น ${staffList.length} ไฟล์ PDF`;
+  document.getElementById('dla').disabled=false;
+  btn.disabled=false;btn.innerHTML='✨ สร้าง PDF ทั้งหมด';
+}
+
+function setDS(id,cls,txt){
+  const sp=cls==='sl2'?'<span class="spin"></span> ':'';
+  document.getElementById(`ds${id}`).className=`sb ${cls}`;
+  document.getElementById(`ds${id}`).innerHTML=`${sp}${txt}`;
+}
+
+// ─── BUILD PDF ───
+async function buildPDF(staff, info, formName, fid) {
+  const { PDFDocument, rgb, StandardFonts, PageSizes } = PDFLib;
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595.28, 841.89]); // A4
+  const { width, height } = page.getSize();
+
+  // Fonts
+  const fontR = await doc.embedFont(StandardFonts.Helvetica);
+  const fontB = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  const navy = rgb(0.059, 0.153, 0.267);
+  const black = rgb(0, 0, 0);
+  const gray = rgb(0.47, 0.47, 0.47);
+  const lineGray = rgb(0.8, 0.8, 0.8);
+
+  // Helper: draw text
+  const txt = (text, x, y, opts={}) => {
+    page.drawText(String(text||''), {x, y:height-y, size:opts.size||11, font:opts.bold?fontB:fontR, color:opts.color||black, maxWidth:opts.maxWidth||500});
+  };
+
+  // Helper: draw line
+  const line = (x1,y1,x2,y2,color=lineGray,thickness=0.5) => {
+    page.drawLine({start:{x:x1,y:height-y1},end:{x:x2,y:height-y2},thickness,color});
+  };
+
+  // Helper: draw rect
+  const rect = (x,y,w,h,color) => {
+    page.drawRectangle({x,y:height-y-h,width:w,height:h,color});
+  };
+
+  // Helper: draw checkbox
+  const chk = (x, y, checked=false) => {
+    page.drawRectangle({x,y:height-y-10,width:10,height:10,borderColor:black,borderWidth:0.8,color:rgb(1,1,1)});
+    if(checked) txt('✓', x+1, y+1, {size:9});
+  };
+
+  // ─── HEADER ───
+  rect(0, 0, width, 50, navy);
+  txt(formName, 20, 30, {bold:true, size:14, color:rgb(1,1,1)});
+  txt('คณะเวชศาสตร์เขตร้อน มหาวิทยาลัยมหิดล', 20, 44, {size:9, color:rgb(0.7,0.8,0.9)});
+
+  // Form type on right
+  const ftype = info.meeting_type_th || '';
+  txt(ftype, width-180, 30, {size:11, color:rgb(0.9,0.8,0.4)});
+
+  // ─── HEADER INFO ───
+  let y = 70;
+  txt('ที่ อว 78.111', 30, y, {size:9, color:gray});
+  txt(`ภาควิชา/หน่วยงาน  ${staff.dept}`, 250, y, {size:10});
+  txt(`โทร. ${staff.tel}`, 430, y, {size:10});
+
+  y += 18;
+  txt('วันที่ .....................', 30, y, {size:9, color:gray});
+
+  // ─── TITLE BOX ───
+  y += 16;
+  rect(20, y, width-40, 28, rgb(0.94,0.97,1));
+  page.drawRectangle({x:20,y:height-y-28,width:4,height:28,color:navy});
+  txt(`เรื่อง  ขออนุมัติไป${fid.startsWith('1')?'':'ณ ต่างประเทศ'}  ${info.meeting_type_th||''}`, 30, y+18, {bold:true, size:11});
+
+  y += 42;
+  txt('เรียน  คณบดีคณะเวชศาสตร์เขตร้อน', 30, y, {size:10, bold:true});
+
+  // ─── SECTION 1: ผู้ยื่น ───
+  y += 22;
+  rect(20, y, width-40, 1, rgb(0.85,0.85,0.85), 1);
+  y += 10;
+
+  // ชื่อ + ตำแหน่ง
+  txt('ด้วยข้าพเจ้า', 30, y, {size:10, color:gray});
+  txt(staff.name, 100, y, {size:11, bold:true, color:navy});
+  txt('ตำแหน่ง', 330, y, {size:10, color:gray});
+  txt(staff.pos, 375, y, {size:10});
+  line(100, y+2, 325, y+2);
+  line(375, y+2, width-30, y+2);
+
+  y += 20;
+  // ประเภทพนักงาน
+  txt('ประเภท', 30, y, {size:10, color:gray});
+  chk(80, y-2, true); txt('พนักงานมหาวิทยาลัย', 94, y, {size:10});
+  chk(215, y-2, false); txt('พนักงานม. (ส่วนงาน)', 229, y, {size:10});
+  chk(355, y-2, false); txt('ลูกจ้าง', 369, y, {size:10});
+
+  y += 18;
+  txt('สังกัดภาควิชา/หน่วยงาน', 30, y, {size:10, color:gray});
+  txt(staff.dept, 160, y, {size:10});
+  line(160, y+2, width-30, y+2);
+
+  // ─── SECTION 2: ประสงค์ ───
+  y += 22;
+  rect(20, y, width-40, 1, rgb(0.85,0.85,0.85), 1);
+  y += 10;
+
+  txt('มีความประสงค์ขออนุมัติไป', 30, y, {size:10, color:gray});
+  const isConf = fid==='2_01';
+  const isSpeaker = (info.meeting_type_th||'').includes('วิทยากร');
+  chk(178, y-2, isConf && !isSpeaker); txt('ประชุม', 192, y, {size:10});
+  chk(240, y-2, isSpeaker); txt('ประชุมและปฏิบัติงานเพื่อเป็นวิทยากร', 254, y, {size:10});
+
+  y += 18;
+  txt('เรื่อง', 30, y, {size:10, color:gray});
+  txt(info.meeting_name||'', 60, y, {size:10, bold:true, maxWidth:width-90});
+  line(60, y+2, width-30, y+2);
+
+  y += 18;
+  txt('โดยเสนอผลงานวิจัย เรื่อง', 30, y, {size:10, color:gray});
+  txt('', 175, y, {size:10});
+  line(175, y+2, width-30, y+2);
+
+  // ─── SECTION 3: วันที่ ───
+  y += 22;
+  rect(20, y, width-40, 1, rgb(0.85,0.85,0.85), 1);
+  y += 10;
+
+  txt('ตั้งแต่วันที่', 30, y, {size:10, color:gray});
+  txt(info.date_start_th||'', 90, y, {size:10, bold:true, color:navy});
+  txt('ถึงวันที่', 280, y, {size:10, color:gray});
+  txt(info.date_end_th||'', 320, y, {size:10, bold:true, color:navy});
+  line(90, y+2, 270, y+2);
+  line(320, y+2, width-30, y+2);
+
+  y += 18;
+  txt('ด้วยทุน', 30, y, {size:10, color:gray});
+  txt(info.funding||'ไม่ระบุ', 75, y, {size:10, bold:true, color:navy});
+  txt('ณ ประเทศ', 280, y, {size:10, color:gray});
+  txt(`${info.country_th||''}${info.city?` (${info.city})`:'' }`, 330, y, {size:10, bold:true, color:navy});
+  line(75, y+2, 270, y+2);
+  line(330, y+2, width-30, y+2);
+
+  y += 18;
+  txt('กำหนดออกเดินทางวันที่', 30, y, {size:10, color:gray});
+  txt(info.date_start_s||info.date_start_th||'', 160, y, {size:10, bold:true});
+  txt('กลับวันที่', 290, y, {size:10, color:gray});
+  txt(info.date_end_s||info.date_end_th||'', 340, y, {size:10, bold:true});
+  txt(`รวม ${info.days||''} วัน`, 470, y, {size:10, bold:true, color:navy});
+  line(160, y+2, 280, y+2);
+  line(340, y+2, 460, y+2);
+
+  y += 18;
+  txt('พร้อมหนังสือนี้ได้แนบ', 30, y, {size:10, color:gray});
+  chk(148, y-2, true); txt('หนังสือเชิญ / หนังสือตอบรับการให้ทุน', 162, y, {size:10});
+
+  y += 18;
+  txt('และขอหนังสือ', 30, y, {size:10, color:gray});
+  chk(100, y-2, false); txt('ถึงปลัดกระทรวงต่างประเทศ เพื่อขอออกหนังสือเดินทาง', 114, y, {size:10});
+
+  y += 16;
+  chk(100, y-2, false); txt('ถึงปลัดกระทรวงต่างประเทศ เพื่อขออำนวยความสะดวกด้านวีซ่า', 114, y, {size:10});
+
+  y += 22;
+  txt('จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติด้วย', 180, y, {size:10});
+
+  // ─── ลงชื่อผู้ยื่น ───
+  y += 35;
+  const sigX = 340;
+  line(sigX, y, width-30, y);
+  txt('ลงชื่อ', sigX-5, y-12, {size:10, color:gray});
+  y += 14;
+  txt(`( ${staff.name} )`, sigX+10, y, {size:10, bold:true, color:navy});
+
+  // ─── DIVIDER ───
+  y += 30;
+  rect(20, y, width-40, 1, rgb(0.7,0.7,0.7), 1);
+  y += 16;
+
+  // ─── ความเห็นผู้บังคับบัญชา ───
+  rect(20, y-4, width-40, 16, rgb(0.06,0.15,0.27));
+  txt('ความเห็นผู้บังคับบัญชา', 30, y+8, {size:10, bold:true, color:rgb(1,1,1)});
+
+  y += 26;
+  chk(30, y-2, false); txt('เห็นสมควรอนุมัติและเสนอคณบดีเพื่อพิจารณา', 44, y, {size:10});
+
+  y += 18;
+  txt('อื่นๆ ....................................', 30, y, {size:10, color:gray});
+
+  y += 35;
+  line(sigX, y, width-30, y);
+  txt('ลงชื่อ', sigX-5, y-12, {size:10, color:gray});
+  y += 14;
+  txt(`( ${BOSS.name} )`, sigX+5, y, {size:10, bold:true, color:navy});
+  y += 16;
+  txt(`ตำแหน่ง ${BOSS.pos}`, sigX+15, y, {size:10});
+
+  y += 30;
+  rect(20, y, width-40, 1, rgb(0.7,0.7,0.7), 1);
+  y += 16;
+
+  // ─── การพิจารณาของคณบดี ───
+  rect(20, y-4, width-40, 16, rgb(0.06,0.15,0.27));
+  txt('การพิจารณาของคณบดี', 30, y+8, {size:10, bold:true, color:rgb(1,1,1)});
+
+  y += 26;
+  chk(30, y-2, false); txt('อนุมัติ', 44, y, {size:10});
+  chk(120, y-2, false); txt('ไม่อนุมัติ', 134, y, {size:10});
+  chk(220, y-2, false); txt('อื่นๆ ...................................................', 234, y, {size:10, color:gray});
+
+  y += 35;
+  line(sigX, y, width-30, y);
+  txt('ลงชื่อ', sigX-5, y-12, {size:10, color:gray});
+  y += 14;
+  txt('( ................................ )', sigX+20, y, {size:10, color:gray});
+  y += 16;
+  txt('ตำแหน่ง คณบดีคณะเวชศาสตร์เขตร้อน', sigX+10, y, {size:10, color:gray});
+
+  // ─── FOOTER ───
+  rect(0, height-28, width, 28, rgb(0.94,0.95,0.97));
+  txt('FormFlow — ระบบกรอกแบบฟอร์มอัตโนมัติ ภาควิชาสุขวิทยาเขตร้อน มหาวิทยาลัยมหิดล', 30, height-12, {size:8, color:gray});
+
+  return await doc.save();
+}
+
+// Download
+function dlOne(id) {
+  const {bytes, filename} = results[id];
+  const blob = new Blob([bytes], {type:'application/pdf'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+function dlAll() {
+  Object.keys(results).forEach((id,i) => setTimeout(()=>dlOne(Number(id)), i*400));
+}
+
+function toB64(file) {
+  return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file)});
+}
+
+// Init
+buildList();
+</script>
+</body>
+</html>
